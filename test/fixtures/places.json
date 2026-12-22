@@ -1,0 +1,6 @@
+[
+{"id":1,"name":"Köln","kind":"municipality","state":"Nordrhein-Westfalen","lat":50.9,"lon":6.9,"bbox":[6.7,50.8,7.1,51.1]},
+{"id":2,"name":"Deutz","kind":"district","parent":1,"level":10,"lat":50.9,"lon":6.97,"bbox":[6.96,50.92,6.99,50.95]},
+{"id":3,"name":"Kalk","kind":"district","parent":1,"level":10,"lat":50.9,"lon":7.0,"bbox":[6.99,50.92,7.02,50.95]},
+{"id":4,"name":"Bad Köln","kind":"municipality","county":"Testkreis","state":"Hessen","lat":50.1,"lon":8.9,"bbox":[8.8,50.0,9.0,50.2]}
+]

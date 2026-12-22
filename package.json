@@ -1,0 +1,27 @@
+{
+  "name": "kennzeichensammler-wiki",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "test": "node --test --disable-warning=ExperimentalWarning",
+    "data:plates": "node scripts/build-plates.mjs",
+    "data:places": "bash scripts/build-places.sh"
+  },
+  "dependencies": {
+    "@fastify/compress": "^9.4.2",
+    "@fastify/cookie": "^11.1.6",
+    "@fastify/rate-limit": "^11.3.1",
+    "@fastify/static": "^11.0.0",
+    "@fontsource/barlow": "^5.3.1",
+    "@fontsource/barlow-semi-condensed": "^5.3.1",
+    "fastify": "^5.12.10",
+    "maplibre-gl": "^6.23.1",
+    "pmtiles": "^4.5.0"
+  }
+}

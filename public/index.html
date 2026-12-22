@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kennzeichensammler-Wiki</title>
+  <meta name="description" content="Wo findet man welches Kennzeichen? Eine gemeinsame Karte von Sammlern für Sammler.">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/vendor/maplibre/maplibre-gl.css">
+  <link rel="stylesheet" href="/vendor/barlow/latin-400.css">
+  <link rel="stylesheet" href="/vendor/barlow/latin-600.css">
+  <link rel="stylesheet" href="/vendor/barlow-semi-condensed/latin-600.css">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main id="map" aria-label="Karte"></main>
+
+  <section class="panel" aria-label="Kennzeichen und Orte">
+    <header>
+      <a class="brand" href="#/">Kennzeichensammler-Wiki</a>
+      <div class="search">
+        <input id="search" type="search" placeholder="Ort oder Kennzeichen suchen" aria-label="Ort oder Kennzeichen suchen"
+               role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list" autocomplete="off" spellcheck="false">
+        <ul id="search-results" role="listbox" hidden></ul>
+      </div>
+    </header>
+    <div id="view" class="view" tabindex="-1"></div>
+  </section>
+
+  <!-- Platz für ein Werbebanner: "hidden" entfernen, dann rückt die Karte auf breiten Bildschirmen ein. -->
+  <aside id="ad-slot" class="ad" aria-label="Anzeige" hidden></aside>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script src="/vendor/pmtiles/pmtiles.js"></script>
+  <script type="module" src="/js/main.js"></script>
+</body>
+</html>
