@@ -11,7 +11,7 @@ const state = (key, fallback) => ['coalesce', ['feature-state', key], fallback];
 const fillColor = ['match', state('category', 'none'),
   'home', COLORS.home, 'common', COLORS.common, 'rare', COLORS.rare, COLORS.any];
 const fillOpacity = ['match', state('category', 'none'),
-  'home', 0.75, 'common', 0.75, 'rare', 0.75, 'any', 0.4, 0];
+  'home', 0.75, 'common', 0.75, 'rare', 0.75, 'any', 0.4, 'possible', 0.4, 0];
 const lineOpacity = (normal) => ['case', ['any', state('selected', false), state('hover', false)], 1, normal];
 
 async function loadStyle() {
@@ -118,7 +118,7 @@ export async function createMap({ onPlace, onSpot, onDrop }) {
   });
 
   return {
-    /** areas: [{id, category}], category "any" steht für "hat Einträge". */
+    /** areas: [{id, category}], category zusätzlich "any" (hat Einträge) oder "possible" (dort erhältlich). */
     paint(areas, spots) {
       painted.forEach((id) => setState(id, { category: 'none' }));
       areas.forEach((a) => setState(a.id, { category: a.category }));

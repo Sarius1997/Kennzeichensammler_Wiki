@@ -27,6 +27,7 @@ sonst gilt das Schreiblimit für alle Besucher gemeinsam).
 | `server/` | Fastify-API, SQLite-Datenbank, Ortssuche |
 | `public/` | Oberfläche ohne Build-Schritt, Karte mit MapLibre |
 | `data/plates.json` | Kürzelliste (`regular`, `authority`, `expired`) |
+| `data/home-plates.json` | Vorgaben: Kürzel des Zulassungsbezirks je Gemeinde |
 | `data/places.json`, `data/places.pmtiles` | Gemeinden und Ortsteile aus OSM |
 | `scripts/` | Erzeugt die Dateien in `data/` neu |
 
@@ -38,6 +39,8 @@ Stimmen und Standorte. Für ein Backup genügt `sqlite3 var/wiki.db ".backup bac
 - Jede Person hat pro Ort und Kürzel eine Stimme. Ein neuer Eintrag ersetzt den eigenen alten.
 - Die Kategorie mit den meisten Stimmen gilt. Bei Gleichstand: Heimat vor Häufig vor Selten.
 - Hat eine Gemeinde für ein Kürzel keine eigenen Stimmen, zählen auf der Karte die ihrer Ortsteile zusammen.
+- Ohne Stimmen gilt die Vorgabe laut Zulassungsbezirk: Gibt es dort nur ein Kürzel, ist es Heimat. Gibt es mehrere,
+  sind sie nur als erhältlich markiert. Die erste Stimme für Ort und Kürzel ersetzt die Vorgabe.
 - „Person“ heißt derzeit: zufällige ID in einem Cookie, das beim ersten Eintrag gesetzt wird. Wer es löscht, kann erneut abstimmen.
 - Gespeichert werden nur Kürzel, nie vollständige Kennzeichen: Zusammen mit einem Standort wären das personenbezogene Daten.
   Notizen, die wie ein vollständiges Kennzeichen aussehen, lehnt der Server ab.
@@ -53,8 +56,8 @@ Stimmen und Standorte. Für ein Backup genügt `sqlite3 var/wiki.db ".backup bac
 ## Daten aktualisieren
 
 ```bash
-npm run data:plates
-npm run data:places -- pfad/zu/germany-latest.osm.pbf
+npm run data:plates                                          # Kürzel und Vorgaben
+npm run data:places -- pfad/zu/germany-latest.osm.pbf        # Grenzen, danach Kürzel und Vorgaben
 ```
 
 Für `data:places` werden `osmium-tool` und die Python-Pakete `shapely` und `tippecanoe` benötigt.
@@ -63,5 +66,5 @@ Für `data:places` werden `osmium-tool` und die Python-Pakete `shapely` und `tip
 
 - Grenzen: © [OpenStreetMap](https://www.openstreetmap.org/copyright)-Mitwirkende, ODbL. Das gilt auch für `data/places.*`.
 - Hintergrundkarte: [OpenFreeMap](https://openfreemap.org), © OpenMapTiles, Daten von OpenStreetMap.
-- Kürzel: Wikipedia, [Liste der Kfz-Kennzeichen in Deutschland](https://de.wikipedia.org/wiki/Liste_der_Kfz-Kennzeichen_in_Deutschland)
+- Kürzel und Zulassungsbezirke: Wikipedia, [Liste der Kfz-Kennzeichen in Deutschland](https://de.wikipedia.org/wiki/Liste_der_Kfz-Kennzeichen_in_Deutschland)
   und [Liste der nicht mehr ausgegebenen Kennzeichen](https://de.wikipedia.org/wiki/Liste_der_deutschen_Kfz-Kennzeichen,_die_nicht_mehr_ausgegeben_werden), CC BY-SA 4.0.

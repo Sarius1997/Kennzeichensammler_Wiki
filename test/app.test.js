@@ -3,10 +3,11 @@ import { afterEach, beforeEach, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { buildApp } from '../server/app.js';
 import { majority } from '../server/db.js';
+import { homePlates } from '../scripts/home-plates.mjs';
 
 const fixtures = fileURLToPath(new URL('fixtures', import.meta.url));
 let app;
-beforeEach(async () => { app = await buildApp({ placesFile: `${fixtures}/places.json`, tiles: fixtures, writesPerMinute: 20 }); });
+beforeEach(async () => { app = await buildApp({ placesFile: `${fixtures}/places.json`, homeFile: `${fixtures}/home-plates.json`, tiles: fixtures, writesPerMinute: 20 }); });
 afterEach(() => app.close());
 
 const person = (n) => ({ sammler: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}` });
@@ -95,4 +96,41 @@ test('Zu viele Schreibzugriffe werden gebremst', async () => {
   const codes = [];
   for (let i = 0; i < 21; i++) codes.push((await vote(1, 1, 'K', 'home')).statusCode);
   assert.deepEqual([codes[19], codes[20]], [200, 429]);
+});
+
+test('Vorgabe: eindeutiges Kürzel ist Heimat, auch im Ortsteil, bis jemand abstimmt', async () => {
+  for (const id of [1, 2]) {
+    const [k] = (await get(`/api/places/${id}`)).results;
+    assert.deepEqual([k.plate, k.category, k.preset], ['K', 'home', true]);
+  }
+  assert.deepEqual((await get('/api/overview')).areas, []);
+  await vote(1, 1, 'K', 'rare');
+  const { results } = await get('/api/places/1');
+  assert.deepEqual([results.length, results[0].category, results[0].preset], [1, 'rare', undefined]);
+  assert.deepEqual((await get('/api/plates/K')).presets, []);
+});
+
+test('Vorgabe: mehrere Kürzel im Bezirk bleiben offen', async () => {
+  assert.deepEqual((await get('/api/places/4')).results.map((r) => [r.plate, r.category]), [['HU', 'possible'], ['GN', 'possible']]);
+  assert.equal((await get('/api/plates/HU')).presets[0].category, 'possible');
+});
+
+test('Ortsteil-Stimmen färben eine eindeutige Vorgabe nicht um', async () => {
+  await vote(1, 2, 'K', 'rare');
+  const { areas, presets } = await get('/api/plates/K');
+  assert.deepEqual([areas.map((a) => a.id), presets.map((p) => p.id)], [[2], [1]]);
+});
+
+test('Zuordnung der Zulassungsbezirke versteht Sonderfälle', () => {
+  const m = (id, name, county) => ({ id, name, county, kind: 'municipality' });
+  const places = [m(1, 'Göttingen', 'Landkreis Göttingen'), m(2, 'Duderstadt', 'Landkreis Göttingen'),
+    m(3, 'Wismar', 'Nordwestmecklenburg'), m(4, 'Kassel'), m(5, 'Baunatal', 'Landkreis Kassel')];
+  const home = homePlates([
+    { code: 'GÖ', areas: ['Landkreis Göttingen'] },
+    { code: 'DUD', areas: ['Landkreis Göttingen ohne die Stadt Göttingen'] },
+    { code: 'HWI', areas: ['Stadt Wismar (große kreisangehörige Stadt im Landkreis Nordwestmecklenburg)'] },
+    { code: 'KS', areas: ['Landkreis Kassel und Stadt Kassel'] },
+  ], places);
+  assert.deepEqual([...home.values()], [['GÖ'], ['GÖ', 'DUD'], ['HWI'], ['KS'], ['KS']]);
+  assert.throws(() => homePlates([{ code: 'X', areas: ['Stadt Nirgendwo'] }], places), /Nirgendwo/);
 });

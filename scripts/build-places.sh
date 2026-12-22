@@ -24,4 +24,5 @@ tippecanoe -o "$ROOT/data/places.pmtiles" --force --quiet --preserve-input-order
   --detect-shared-borders --simplification=6 --simplification-at-maximum-zoom=2 \
   --attribution='© OpenStreetMap-Mitwirkende' \
   -L municipality:"$WORK/municipality.geojsonl" -L district:"$WORK/district.geojsonl"
+node "$ROOT/scripts/build-plates.mjs"  # Vorgaben hängen an den Gemeinden
 ls -lh "$ROOT"/data/places.*

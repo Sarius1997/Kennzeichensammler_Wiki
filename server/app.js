@@ -19,6 +19,7 @@ const FULL_PLATE = /(?<![\p{L}\d])[A-ZÄÖÜ]{1,3}[\s:·-]+[A-Z]{1,2}[\s:·-]*\d
 export async function buildApp({
   dbPath = ':memory:',
   placesFile = root('data/places.json'),
+  homeFile = root('data/home-plates.json'),
   tiles = root('data'),
   trustProxy = false,
   secureCookie = false,
@@ -31,6 +32,13 @@ export async function buildApp({
   const places = loadPlaces(placesFile);
   const plates = JSON.parse(readFileSync(root('data/plates.json'), 'utf8'));
   const plateByCode = new Map(plates.map((p) => [p.code, p]));
+
+  // Vorgaben laut Zulassungsbezirk. Sie sind keine Stimmen: Sobald jemand für Ort und Kürzel abstimmt, zählt nur das.
+  const homeCodes = new Map(Object.entries(JSON.parse(readFileSync(homeFile, 'utf8'))).map(([id, codes]) => [Number(id), codes]));
+  const presetPlaces = new Map();
+  for (const [id, codes] of homeCodes) for (const c of codes) presetPlaces.set(c, [...(presetPlaces.get(c) ?? []), id]);
+  /** Gibt der Bezirk mehrere Kürzel aus, ist offen, welches vor Ort überwiegt. */
+  const presetCategory = (id) => (homeCodes.get(id).length === 1 ? 'home' : 'possible');
 
   await app.register(compress);
   await app.register(cookie);
@@ -77,12 +85,17 @@ export async function buildApp({
       || b.votes[b.category] - a.votes[a.category] || a.plate.localeCompare(b.plate, 'de'));
 
   const placeDetail = (place, contributor) => {
+    const municipality = place.parent ?? place.id;
+    const voted = resultsFor(place.id);
+    const presets = (homeCodes.get(municipality) ?? [])
+      .filter((code) => !voted.some((r) => r.plate === code))
+      .map((plate) => ({ plate, category: presetCategory(municipality), votes: { home: 0, common: 0, rare: 0 }, preset: true }));
     const mine = new Map(contributor ? sql.myVotes.all(place.id, contributor).map((r) => [r.plate, r.category]) : []);
     const parent = places.get(place.parent);
     return {
       ...places.summary(place),
       parent: parent && { id: parent.id, name: parent.name },
-      results: resultsFor(place.id).map((r) => ({ ...r, mine: mine.get(r.plate) ?? null })),
+      results: [...voted, ...presets].map((r) => ({ ...r, mine: mine.get(r.plate) ?? null })),
       districts: places.childrenOf(place.id)
         .map((d) => ({ id: d.id, name: d.name, results: resultsFor(d.id).map(({ plate, category }) => ({ plate, category })) }))
         .sort((a, b) => b.results.length - a.results.length || a.name.localeCompare(b.name, 'de')),
@@ -103,10 +116,11 @@ export async function buildApp({
     const direct = tally(rows, (r) => r.place_id);
     // Gemeinden ohne eigenen Eintrag erben die Stimmen ihrer Ortsteile, sonst wären
     // Ortsteil-Einträge auf der Deutschlandkarte unsichtbar.
-    const inherited = tally(
-      rows.filter((r) => places.get(r.place_id).parent && !direct.has(places.get(r.place_id).parent)),
-      (r) => places.get(r.place_id).parent,
-    );
+    // Eine eindeutige Vorgabe geht vor: Einzelne Ortsteile sollen "K" in Köln nicht umfärben.
+    const presetIds = new Set((presetPlaces.get(plate.code) ?? []).filter((id) => !direct.has(id)));
+    const inherits = (id) => id && !direct.has(id) && !(presetIds.has(id) && presetCategory(id) === 'home');
+    const inherited = tally(rows.filter((r) => inherits(places.get(r.place_id).parent)), (r) => places.get(r.place_id).parent);
+    for (const id of inherited.keys()) presetIds.delete(id);
     const toArea = (viaDistricts) => ([id, votes]) => {
       const { name, context, kind, bbox } = places.summary(places.get(id));
       return { id, name, context, kind, bbox, category: majority(votes), votes, viaDistricts };
@@ -116,6 +130,10 @@ export async function buildApp({
       areas: [...[...direct].map(toArea(false)), ...[...inherited].map(toArea(true))]
         .sort((a, b) => CATEGORIES.indexOf(a.category) - CATEGORIES.indexOf(b.category)
           || b.votes[b.category] - a.votes[a.category] || a.name.localeCompare(b.name, 'de')),
+      presets: [...presetIds].map((id) => {
+        const { name, county, bbox } = places.get(id);
+        return { id, name, district: county ?? name, bbox, category: presetCategory(id) };
+      }),
       spots: spotsFor(req, plate.code),
     };
   });

@@ -1,6 +1,8 @@
-// Erzeugt data/plates.json aus zwei Wikipedia-Listen (CC BY-SA 4.0).
+// Erzeugt data/plates.json aus zwei Wikipedia-Listen (CC BY-SA 4.0) und daraus zusammen mit
+// data/places.json die Vorgaben in data/home-plates.json (Gemeinde-ID -> Kürzel des Zulassungsbezirks).
 // Aufruf: npm run data:plates
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
+import { homePlates } from './home-plates.mjs';
 
 const PAGES = {
   current: 'Liste_der_Kfz-Kennzeichen_in_Deutschland',
@@ -20,6 +22,8 @@ const SHORT_NAMES = {
   HH: 'Freie und Hansestadt Hamburg',
   HB: 'Stadt Bremen / Stadt Bremerhaven',
 };
+// Hier steht der Bezirk in der Tabelle nicht als "Stadt X" oder "Landkreis X".
+const AREAS = { HH: ['Stadt Hamburg'], HB: ['Stadt Bremen', 'Stadt Bremerhaven'] };
 
 const wikitext = async (title) => {
   const url = `https://de.wikipedia.org/w/index.php?title=${encodeURIComponent(title)}&action=raw`;
@@ -69,10 +73,11 @@ const current = parseCurrent(cur);
 for (const { code, holders, state } of current.values()) {
   // Landesbehörden stehen als "Hessen, Landesregierung und Landtag" in der Tabelle.
   const authority = !state || holders[0].startsWith(`${state}, `);
+  const areas = AREAS[code] ?? [...new Set(holders)].filter((h) => !/Senat|Polizei|Diplomat/.test(h));
   const name = SHORT_NAMES[code] ?? (authority
     ? holders[0]
-    : [...new Set(holders)].filter((h) => !/Senat|Polizei|Diplomat/.test(h)).slice(0, 4).join(' / '));
-  plates.push({ code, name, type: authority ? 'authority' : 'regular', ...(state && { state }) });
+    : areas.slice(0, 4).join(' / '));
+  plates.push({ code, name, type: authority ? 'authority' : 'regular', ...(state && { state }), ...(!authority && { areas }) });
 }
 for (const { code, name } of parseExpired(exp)) {
   if (!current.has(code)) plates.push({ code, name, type: 'expired' });
@@ -86,5 +91,10 @@ if (count('regular') < 650 || count('expired') < 50 || plates.some((p) => !p.nam
   console.error(plates.filter((p) => !p.name));
   throw new Error('Unplausibles Ergebnis, data/plates.json wurde nicht geändert');
 }
+const places = JSON.parse(await readFile(new URL('../data/places.json', import.meta.url), 'utf8'));
+const home = homePlates(plates, places);
+await writeFile(new URL('../data/home-plates.json', import.meta.url),
+  '{\n' + [...home].map(([id, codes]) => `"${id}":${JSON.stringify(codes)}`).join(',\n') + '\n}\n');
 await writeFile(new URL('../data/plates.json', import.meta.url),
-  '[\n' + plates.map((p) => JSON.stringify(p)).join(',\n') + '\n]\n');
+  '[\n' + plates.map(({ areas, ...p }) => JSON.stringify(p)).join(',\n') + '\n]\n');
+console.log({ gemeinden: home.size, eindeutig: [...home.values()].filter((c) => c.length === 1).length });

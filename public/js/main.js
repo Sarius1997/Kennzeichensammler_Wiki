@@ -7,6 +7,7 @@ const CATEGORIES = {
   common: { label: 'Häufig', hint: 'Sieht man hier regelmäßig' },
   rare: { label: 'Selten, aber relevant', hint: 'Taucht hier eher auf als anderswo' },
 };
+const POSSIBLE = 'Im Zulassungsbezirk erhältlich';
 const TYPES = { authority: 'Behörden- oder Sonderkennzeichen', expired: 'Wird nicht mehr ausgegeben' };
 const FREQUENCIES = {
   always: { label: 'Immer', hint: 'Steht fest an dieser Stelle' },
@@ -196,15 +197,26 @@ async function placeView(id) {
     plateSign(r.plate),
     h('div', { class: 'grow' },
       h('span', { class: 'name' }, plateByCode.get(r.plate)?.name),
-      h('span', { class: 'small' }, voteText(r.votes))),
+      h('span', { class: 'small' }, r.preset ? 'Vorgabe laut Zulassungsbezirk, noch keine Stimmen' : voteText(r.votes))),
     r.mine
       ? h('button', { class: 'link danger', type: 'button', onclick: attempt(async () => { await api.unvote(id, r.plate); toast('Deine Stimme ist zurückgezogen'); await render(); }) }, 'Zurückziehen')
-      : h('button', { class: 'link', type: 'button', onclick: attempt(async () => { await api.vote(id, r.plate, r.category); toast(`${r.plate} bestätigt`); await render(); }) }, 'Bestätigen'));
+      : h('button', { class: 'link', type: 'button', onclick: attempt(async () => {
+        await api.vote(id, r.plate, r.category === 'possible' ? 'home' : r.category);
+        toast(`${r.plate} bestätigt`);
+        await render();
+      }) }, r.category === 'possible' ? 'Ist Heimat' : 'Bestätigen'));
 
   const groups = Object.entries(CATEGORIES).map(([key, { label }]) => {
     const rows = place.results.filter((r) => r.category === key);
     return rows.length > 0 && h('section', {}, h('h2', {}, swatch(key), label), h('ul', { class: 'items' }, rows.map(resultItem)));
   });
+
+  const possible = place.results.filter((r) => r.category === 'possible');
+  if (possible.length) {
+    groups.push(h('section', {}, h('h2', {}, swatch('any'), POSSIBLE),
+      h('p', { class: 'small', style: 'margin-bottom: 8px' }, 'Welches Kürzel vor Ort überwiegt, ist noch offen.'),
+      h('ul', { class: 'items' }, possible.map(resultItem))));
+  }
 
   const field = plateField();
   const addForm = form('Eintragen', [
@@ -244,16 +256,26 @@ async function placeView(id) {
 
 async function plateView(code) {
   const plate = await api.plate(code);
+  const districts = [...Map.groupBy(plate.presets, (p) => `${p.district}|${p.category}`).values()];
+  const districtItem = (group) => h('li', {}, swatch(group[0].category === 'home' ? 'home' : 'any'),
+    h('div', { class: 'grow' },
+      group.length === 1 ? h('a', { class: 'name', href: placeHref(group[0].id) }, group[0].name) : h('span', { class: 'name' }, group[0].district),
+      h('span', { class: 'small' }, group.length > 1 && `${group.length} Gemeinden, `,
+        group[0].category === 'home' ? 'einziges Kürzel im Bezirk' : 'eines von mehreren Kürzeln')));
   return {
     title: plate.code,
-    box: extent(plate.areas, plate.spots),
-    paint: [plate.areas, plate.spots],
+    box: extent([...plate.areas, ...plate.presets], plate.spots),
+    paint: [[...plate.presets, ...plate.areas], plate.spots],
     nodes: [
       h('div', { class: 'title' }, plateSign(plate.code, { big: true, link: false }),
         h('div', {}, h('h1', { style: 'font-size: 1.25rem' }, plate.name),
           h('p', { class: 'sub' }, [TYPES[plate.type], plate.state].filter(Boolean).join(', ')))),
-      legend([...Object.entries(CATEGORIES).map(([k, c]) => [k, c.label]), ['spot', 'Fester Standort']]),
-      h('section', {}, h('h2', {}, 'Orte'),
+      legend([...Object.entries(CATEGORIES).map(([k, c]) => [k, c.label]),
+        ...(plate.presets.some((p) => p.category === 'possible') ? [['any', POSSIBLE]] : []), ['spot', 'Fester Standort']]),
+      districts.length > 0 && h('section', {}, h('h2', {}, 'Zulassungsbezirk'),
+        h('p', { class: 'small', style: 'margin-bottom: 8px' }, 'Vorgabe, bis jemand für den Ort abstimmt.'),
+        h('ul', { class: 'items' }, districts.map(districtItem))),
+      h('section', {}, h('h2', {}, 'Einträge der Community'),
         plate.areas.length
           ? h('ul', { class: 'items' }, plate.areas.map((a) => h('li', {}, swatch(a.category),
             h('div', { class: 'grow' },
